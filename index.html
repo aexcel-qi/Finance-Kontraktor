@@ -430,7 +430,7 @@ V.gaji=()=>{const pid=cur(),tab=SUB.gj;let h=pchips()+`<div class="chips">${[['m
  h+=gajiBanner(pid);return h+(tab==='minggu'?gjMinggu(pid):gjRekap(pid))};
 function gjMinggu(pid){const wk=F.wk||(F.wk=monday(today())),L=db.gaji.filter(g=>g.proyekId===pid&&g.minggu===wk),tot=sum(L,totGaji);
  const rain=db.cuaca.filter(c=>c.proyekId===pid&&c.tgl>=wk&&c.tgl<=addDays(wk,6)&&(c.status==='Berhenti (hujan)'||c.status==='Kerja terganggu hujan')).length;
- return `<div class="card"><div class="row between"><button class="ib" data-a="wk" data-d="-7">‹</button><div class="ctr"><b>${wkLabel(wk)}</b>${rain?`<div class="mut xs">☔ ${rain} hari terganggu / berhenti karena hujan</div>`:''}</div><button class="ib" data-a="wk" data-d="7">›</button></div></div><div class="row"><button class="btn lime sm" data-a="newG">+ Gaji pekerja</button><button class="btn ghost sm" data-a="copyG">Salin minggu lalu</button></div><div class="card">${L.map(g=>{const w=byId('pekerja',g.pekerjaId);return `<div class="it" data-a="edG" data-id="${g.id}"><div class="gr"><b>${w?esc(w.nama):'(pekerja dihapus)'}</b><div class="mut xs">${fmtN(g.hari)} hari × ${rp(g.upah)}${num(g.lembur)?' + lembur '+rp(g.lembur):''}${num(g.potong)?' − kasbon '+rp(g.potong):''}</div></div><div class="amt">${rp(totGaji(g))}<button type="button" class="btn ghost sm" style="margin-top:6px" data-a="jpgG" data-id="${g.id}">JPG</button></div></div>`}).join('')||'<div class="empty">Belum ada gaji untuk minggu ini.</div>'}<div class="row between tot"><b>Total minggu ini</b><b>${rp(tot)}</b></div></div>`}
+ return `<div class="card"><div class="row between"><button class="ib" data-a="wk" data-d="-7">‹</button><div class="ctr"><b>${wkLabel(wk)}</b>${rain?`<div class="mut xs">☔ ${rain} hari terganggu / berhenti karena hujan</div>`:''}</div><button class="ib" data-a="wk" data-d="7">›</button></div></div><div class="row"><button class="btn lime sm" data-a="newG">+ Gaji pekerja</button><button class="btn ghost sm" data-a="copyG">Salin minggu lalu</button><button class="btn ghost sm" data-a="jpgG">JPG ABSEN</button></div><div class="card">${L.map(g=>{const w=byId('pekerja',g.pekerjaId);return `<div class="it" data-a="edG" data-id="${g.id}"><div class="gr"><b>${w?esc(w.nama):'(pekerja dihapus)'}</b><div class="mut xs">${fmtN(g.hari)} hari × ${rp(g.upah)}${num(g.lembur)?' + lembur '+rp(g.lembur):''}${num(g.potong)?' − kasbon '+rp(g.potong):''}</div></div><div class="amt">${rp(totGaji(g))}</div></div>`}).join('')||'<div class="empty">Belum ada gaji untuk minggu ini.</div>'}<div class="row between tot"><b>Total minggu ini</b><b>${rp(tot)}</b></div></div>`}
 function gjRekap(pid){const G=db.gaji.filter(g=>g.proyekId===pid);const wks={};G.forEach(g=>{(wks[g.minggu]=wks[g.minggu]||[]).push(g)});const W={};G.forEach(g=>{(W[g.pekerjaId]=W[g.pekerjaId]||[]).push(g)});
  return `<h3>Per minggu</h3><div class="card">${Object.keys(wks).sort().reverse().map(k=>`<div class="it" data-a="wkTo" data-w="${k}"><div class="gr"><b>${wkLabel(k)}</b><div class="mut xs">${wks[k].length} pekerja</div></div><div class="amt">${rp(sum(wks[k],totGaji))}</div></div>`).join('')||'<div class="empty">Belum ada data.</div>'}</div><h3>Per pekerja (proyek ini)</h3><div class="card">${Object.keys(W).map(id=>{const w=byId('pekerja',id);return `<div class="it">${w&&w.ktp?imgTag(w.ktp):'<div class="th ph0">👷</div>'}<div class="gr"><b>${w?esc(w.nama):'(dihapus)'}</b><div class="mut sm">${w&&w.hp?`<a href="tel:${esc(w.hp)}">${esc(w.hp)}</a>`:'No. HP —'} · ${fmtN(sum(W[id],'hari'))} hari</div></div><div class="amt">${rp(sum(W[id],totGaji))}</div></div>`}).join('')||'<div class="empty">Belum ada data.</div>'}</div>`}
 A.gj=el=>{SUB.gj=el.dataset.t;render()};
@@ -438,36 +438,52 @@ A.wk=el=>{F.wk=addDays(F.wk||monday(today()),+el.dataset.d);render()};
 A.wkTo=el=>{F.wk=el.dataset.w;SUB.gj='minggu';render()};
 A.copyG=()=>{const wk=F.wk||monday(today()),pw=addDays(wk,-7),pid=cur();if(db.gaji.some(g=>g.proyekId===pid&&g.minggu===wk)&&!confirm('Minggu ini sudah ada data. Tetap salin dari minggu lalu?'))return;const L=db.gaji.filter(g=>g.proyekId===pid&&g.minggu===pw);if(!L.length)return toast('Minggu lalu kosong');L.forEach(g=>put('gaji',Object.assign({},g,{id:uid(),minggu:wk,potong:0})));render();toast('Disalin '+L.length+' baris (kasbon dikosongkan)')};
 A.newG=()=>openGaji();A.edG=el=>openGaji(el.dataset.id);
-A.jpgG=el=>{
- const g=byId('gaji',el.dataset.id);if(!g)return toast('Data gaji tidak ditemukan');
- const w=byId('pekerja',g.pekerjaId)||{},wk=g.minggu||F.wk||monday(today());
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=1400;canvas.height=1050;
- const W=canvas.width;ctx.fillStyle='#fff';ctx.fillRect(0,0,W,canvas.height);
- ctx.fillStyle='#15171A';ctx.font='bold 42px Arial';ctx.fillText('SLIP GAJI MINGGUAN',70,82);
- ctx.font='24px Arial';ctx.fillStyle='#555';ctx.fillText(pjName(g.proyekId),70,125);ctx.fillText(wkLabel(wk),70,162);
- ctx.fillStyle='#111';ctx.font='bold 28px Arial';ctx.fillText(w.nama||'Pekerja',70,230);
- ctx.font='22px Arial';ctx.fillStyle='#555';ctx.fillText(g.jabatan||w.jabatan||'Jabatan belum diisi',70,270);
- const left=70,top=330,tableW=1260,rowH=76,col=[0,280,500,740,980,1260];
- const heads=['HARI / TANGGAL','JAM MASUK','JAM PULANG','HARI KERJA','LEMBUR'];
- ctx.fillStyle='#F0F1EC';ctx.fillRect(left,top,tableW,rowH);ctx.font='bold 20px Arial';ctx.fillStyle='#222';
- heads.forEach((t,i)=>ctx.fillText(t,left+col[i]+14,top+46));
- ctx.strokeStyle='#222';ctx.lineWidth=4;ctx.strokeRect(left,top,tableW,rowH);
- for(let i=1;i<col.length-1;i++){ctx.beginPath();ctx.moveTo(left+col[i],top);ctx.lineTo(left+col[i],top+rowH*8);ctx.stroke()}
- HARI_KERJA.forEach((d,i)=>{
-  const y=top+rowH*(i+1),time=(g.jamPulang&&g.jamPulang[d])||'';
-  ctx.fillStyle='#FFF0B3';ctx.fillRect(left,y,tableW,rowH);ctx.fillStyle='#222';ctx.font='bold 20px Arial';
-  ctx.fillText(d+' · '+fdate(addDays(wk,i)),left+14,y+46);ctx.font='22px Arial';
-  ctx.fillText('08.00',left+294,y+46);ctx.fillText(time?time.replace(':','.'):'—',left+514,y+46);
-  ctx.fillText(time==='20:00'?'2':(time==='16:00'||time==='18:00'?'1':'—'),left+754,y+46);
-  ctx.fillText(time==='18:00'?'2 jam':'—',left+994,y+46);
-  ctx.strokeStyle='#222';ctx.lineWidth=4;ctx.strokeRect(left,y,tableW,rowH);
+A.jpgG=()=>{
+ const wk=F.wk||monday(today()),pid=cur(),rows=db.gaji.filter(g=>g.proyekId===pid&&g.minggu===wk);
+ if(!rows.length)return toast('Belum ada data gaji untuk minggu ini');
+ const workers=rows.map(g=>({g,w:byId('pekerja',g.pekerjaId)||{}}));
+ const widths=[40,230,190,68,68,68,68,68,68,68,90,90,130,130,110,140,150],W=widths.reduce((a,b)=>a+b,0);
+ const top=54,headH=78,rowH=36,blankRows=2,footH=130,H=top+26+headH+workers.length*rowH+blankRows*26+footH+24;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=W;canvas.height=H;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+ const yellow='#FFF200',black='#111',line='#111',x=[0];widths.forEach(v=>x.push(x[x.length-1]+v));
+ const money=n=>Math.round(num(n)).toLocaleString('id-ID'),dayNames=['MGG','SEN','SEL','RAB','KAM','JUM','SAB'];
+ const dates=[addDays(wk,6),wk,addDays(wk,1),addDays(wk,2),addDays(wk,3),addDays(wk,4),addDays(wk,5)];
+ const dateNum=s=>String(+s.slice(8,10)),monthLabel=s=>{const [yy,mm]=s.split('-');return MON[+mm-1]+' '+yy};
+ const dayValue=(g,day)=>{const t=(g.jamPulang||{})[day];return t==='16:00'?'1,0':t==='18:00'?'1,2':t==='20:00'?'2,0':''};
+ const cell=(x1,y1,x2,y2,txt,opt={})=>{
+  ctx.fillStyle=opt.fill||'#fff';ctx.fillRect(x1,y1,x2-x1,y2-y1);ctx.strokeStyle=line;ctx.lineWidth=1.2;ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+  if(txt!==''&&txt!=null){ctx.fillStyle=opt.color||black;ctx.font=(opt.bold?'bold ':'')+(opt.size||14)+'px Arial';ctx.textAlign=opt.align||'center';ctx.textBaseline='middle';const tx=opt.align==='left'?x1+7:opt.align==='right'?x2-7:(x1+x2)/2;ctx.fillText(String(txt),tx,(y1+y2)/2,Math.max(10,x2-x1-10))}
+ };
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,top);ctx.font='bold 17px Arial';ctx.fillStyle=black;ctx.textAlign='left';ctx.textBaseline='middle';
+ const dt=new Date(wk+'T00:00:00'),weekdays=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],monthLong=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+ ctx.fillText('ABSEN TUKANG '+weekdays[dt.getDay()]+', '+dt.getDate()+' '+monthLong[dt.getMonth()]+' '+dt.getFullYear(),8,14);
+ ctx.textAlign='right';ctx.font='14px Arial';ctx.fillStyle='#aaa';ctx.fillText(wk.split('-').reverse().join('/'),W-8,14);
+ cell(0,26,W,top,pjName(pid).toUpperCase(),{fill:yellow,bold:true,size:16});
+ const hy=top+26,rh=headH/3;
+ cell(x[0],hy,x[1],hy+headH,'NO',{fill:yellow,bold:true});cell(x[1],hy,x[2],hy+headH,'NAMA',{fill:yellow,bold:true});cell(x[2],hy,x[3],hy+headH,'JABATAN',{fill:yellow,bold:true});
+ cell(x[3],hy,x[10],hy+rh,monthLabel(wk),{fill:yellow,bold:true});
+ for(let i=0;i<7;i++){cell(x[3+i],hy+rh,x[4+i],hy+rh*2,dayNames[i],{fill:yellow,bold:true});cell(x[3+i],hy+rh*2,x[4+i],hy+headH,dateNum(dates[i]),{fill:yellow,bold:true})}
+ const headers=['TOTAL HARI KERJA','TOTAL JAM LEMBUR','GAJI /HARI','LEMBUR /JAM','KASBON','TOTAL GAJI','TOTAL'];
+ headers.forEach((v,i)=>cell(x[10+i],hy,x[11+i],hy+headH,v,{fill:yellow,bold:true,size:13}));
+ let totalHari=0,totalJam=0,totalKasbon=0,totalGross=0,totalNet=0;
+ workers.forEach(({g,w},ri)=>{
+  const y=hy+headH+ri*rowH,t=g.jamPulang||{},days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];let hari=0,jam=0;
+  days.forEach(d=>{if(t[d]==='16:00')hari++;else if(t[d]==='18:00'){hari++;jam+=2}else if(t[d]==='20:00')hari+=2});
+  if(!Object.keys(t).length)hari=num(g.hari);
+  const kas=num(g.potong),gross=num(g.hari)*num(g.upah)+num(g.lembur),net=gross-kas;
+  totalHari+=hari;totalJam+=jam;totalKasbon+=kas;totalGross+=gross;totalNet+=net;
+  const values=[ri+1,w.nama||'NAMA',w.jabatan||g.jabatan||'',...dates.map((_,i)=>dayValue(g,days[i])),fmtN(hari),fmtN(jam),money(g.upah),money(num(w.tarifLembur2Jam)/2),kas?money(kas):'',money(gross),money(net)];
+  values.forEach((v,ci)=>cell(x[ci],y,x[ci+1],y+rowH,v,{align:ci===1||ci===2?'left':ci>=10?'right':'center',size:13}));
  });
- const y0=top+rowH*8;ctx.fillStyle='#fff';ctx.fillRect(left,y0,tableW,150);ctx.strokeStyle='#222';ctx.lineWidth=4;ctx.strokeRect(left,y0,tableW,150);
- ctx.font='bold 23px Arial';ctx.fillStyle='#222';ctx.fillText('TOTAL HARI KERJA',left+24,y0+48);ctx.fillText(fmtN(g.hari),left+360,y0+48);
- ctx.fillText('TOTAL LEMBUR',left+24,y0+94);ctx.fillText(rp(g.lembur),left+360,y0+94);
- ctx.fillText('TOTAL DITERIMA',left+760,y0+75);ctx.font='bold 32px Arial';ctx.fillText(rp(totGaji(g)),left+760,y0+118);
- ctx.font='18px Arial';ctx.fillStyle='#777';ctx.fillText('Dibuat dari aplikasi Finance Kontraktor',70,1010);
- canvas.toBlob(blob=>{if(blob){download(blob,'gaji-'+(w.nama||'pekerja').replace(/[^a-z0-9_-]/gi,'-')+'-'+wk+'.jpg');toast('JPG berhasil dibuat')}else toast('Gagal membuat JPG')},'image/jpeg',.94);
+ const after=hy+headH+workers.length*rowH;
+ for(let r=0;r<blankRows;r++)for(let ci=0;ci<widths.length;ci++)cell(x[ci],after+r*26,x[ci+1],after+(r+1)*26,'');
+ const fy=after+blankRows*26;
+ cell(0,fy,x[2],fy+footH,'',{fill:yellow});
+ for(let r=0;r<5;r++)for(let ci=2;ci<widths.length;ci++)cell(x[ci],fy+r*26,x[ci+1],fy+(r+1)*26,'');
+ const footer=(row,label,value,highlight=false)=>{const y=fy+row*26;cell(x[10],y,x[15],y+26,label,{bold:true,align:'right'});cell(x[15],y,x[17],y+26,value,{bold:highlight,align:'right',fill:highlight?yellow:'#fff',size:highlight?16:14})};
+ footer(0,'TANGGAL PEMBAYARAN',fdate(today()));footer(1,'SUB TOTAL',money(totalGross));footer(2,'KASBON',totalKasbon?money(totalKasbon):'-');footer(4,'TOTAL',money(totalNet),true);
+ canvas.toBlob(blob=>{if(blob){download(blob,'absen-tukang-'+wk+'-'+(pjName(pid)||'proyek').replace(/[^a-z0-9_-]/gi,'-')+'.jpg');toast('JPG absensi berhasil dibuat')}else toast('Gagal membuat JPG')},'image/jpeg',.96);
 };
 
 const HARI_KERJA=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
