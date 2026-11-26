@@ -258,7 +258,7 @@ function fieldHtml(f,v){const nm=`name="${f.k}"`;let h='';const t=f.t||'text';
  else if(t==='number')h=`<input ${nm} type="number" inputmode="decimal" step="any" value="${v==null||v===''?'':esc(v)}" placeholder="${esc(f.ph||'')}">`;
  else if(t==='img')h=`<div class="iw"><input type="hidden" ${nm} value="${esc(v||'')}"><div class="ipv">${v?imgTag(v,'th big'):''}</div><div class="row"><label class="btn ghost sm">${ico('cam',16)} ${v?'Ganti foto':'Ambil / pilih foto'}<input type="file" accept="image/*" data-img hidden></label>${v?'<button type="button" class="btn ghost sm" data-a="rmimg">Hapus foto</button>':''}</div></div>`;
  else if(t==='files'){const arr=Array.isArray(v)?v:[];h=`<div class="fw" data-comp="${f.img?1:''}"><input type="hidden" ${nm} value="${esc(JSON.stringify(arr))}"><div class="fl">${arr.map(fileRow).join('')}</div><label class="btn ghost sm">+ ${esc(f.btn||'Tambah file')}<input type="file" ${f.img?'accept="image/*"':''} multiple hidden data-fadd></label></div>`}
- else h=`<input ${nm} type="${t}" value="${esc(v||'')}" placeholder="${esc(f.ph||'')}" ${f.list?`list="dl-${f.k}"`:''}>`+(f.list?`<datalist id="dl-${f.k}">${f.list.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:'');
+ else h=`<input ${nm} type="${t}" value="${esc(v||'')}" placeholder="${esc(f.ph||'')}" ${f.max?`max="${f.max}"`:''} ${f.list?`list="dl-${f.k}"`:''}>`+(f.list?`<datalist id="dl-${f.k}">${f.list.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:'');
  return `<div class="fld"><label>${esc(f.l)}${f.req?' *':''}</label>${h}${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}</div>`}
 const fileRow=x=>`<div class="frow"><a href="#" data-a="vf" data-id="${esc(x.id)}" data-n="${esc(x.name)}">📎 ${esc(x.name)}</a><button type="button" class="x" data-a="rmf" data-id="${esc(x.id)}">×</button></div>`;
 function readField(fm,f){const el=fm.elements[f.k];const v=el?el.value:'';if(f.t==='number')return num(v);if(f.t==='files'){try{return JSON.parse(v||'[]')}catch(e){return[]}}return String(v).trim()}
@@ -450,7 +450,7 @@ A.jpgG=()=>{
  const money=n=>Math.round(num(n)).toLocaleString('id-ID'),dayNames=['MGG','SEN','SEL','RAB','KAM','JUM','SAB'];
  const dates=[addDays(wk,6),wk,addDays(wk,1),addDays(wk,2),addDays(wk,3),addDays(wk,4),addDays(wk,5)];
  const dateNum=s=>String(+s.slice(8,10)),monthLabel=s=>{const [yy,mm]=s.split('-');return MON[+mm-1]+' '+yy};
- const dayValue=(g,day)=>{const t=(g.jamPulang||{})[day];return t==='16:00'?'1,0':t==='18:00'?'1,2':t==='20:00'?'2,0':''};
+ const dayValue=(g,day)=>{const t=(g.jamPulang||{})[day];return t==='16:00'?'1,0':t==='18:00'?'1,2':(t==='22:00'||t==='20:00')?'2,0':''};
  const cell=(x1,y1,x2,y2,txt,opt={})=>{
   ctx.fillStyle=opt.fill||'#fff';ctx.fillRect(x1,y1,x2-x1,y2-y1);ctx.strokeStyle=line;ctx.lineWidth=1.2;ctx.strokeRect(x1,y1,x2-x1,y2-y1);
   if(txt!==''&&txt!=null){ctx.fillStyle=opt.color||black;ctx.font=(opt.bold?'bold ':'')+(opt.size||14)+'px Arial';ctx.textAlign=opt.align||'center';ctx.textBaseline='middle';const tx=opt.align==='left'?x1+7:opt.align==='right'?x2-7:(x1+x2)/2;ctx.fillText(String(txt),tx,(y1+y2)/2,Math.max(10,x2-x1-10))}
@@ -464,16 +464,16 @@ A.jpgG=()=>{
  cell(x[0],hy,x[1],hy+headH,'NO',{fill:yellow,bold:true});cell(x[1],hy,x[2],hy+headH,'NAMA',{fill:yellow,bold:true});cell(x[2],hy,x[3],hy+headH,'JABATAN',{fill:yellow,bold:true});
  cell(x[3],hy,x[10],hy+rh,monthLabel(wk),{fill:yellow,bold:true});
  for(let i=0;i<7;i++){cell(x[3+i],hy+rh,x[4+i],hy+rh*2,dayNames[i],{fill:yellow,bold:true});cell(x[3+i],hy+rh*2,x[4+i],hy+headH,dateNum(dates[i]),{fill:yellow,bold:true})}
- const headers=['TOTAL HARI KERJA','TOTAL JAM LEMBUR','GAJI /HARI','LEMBUR /JAM','KASBON','TOTAL GAJI','TOTAL'];
+ const headers=['TOTAL HARI KERJA','TOTAL JAM LEMBUR','UPAH PER HARI (Rp)','TARIF LEMBUR 2 JAM (Rp)','KASBON / POTONGAN (Rp)','TOTAL GAJI (Rp)','TOTAL'];
  headers.forEach((v,i)=>cell(x[10+i],hy,x[11+i],hy+headH,v,{fill:yellow,bold:true,size:13}));
  let totalHari=0,totalJam=0,totalKasbon=0,totalGross=0,totalNet=0;
  workers.forEach(({g,w},ri)=>{
   const y=hy+headH+ri*rowH,t=g.jamPulang||{},days=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];let hari=0,jam=0;
-  days.forEach(d=>{if(t[d]==='16:00')hari++;else if(t[d]==='18:00'){hari++;jam+=2}else if(t[d]==='20:00')hari+=2});
+  days.forEach(d=>{if(t[d]==='16:00')hari++;else if(t[d]==='18:00'){hari++;jam+=2}else if(t[d]==='22:00'||t[d]==='20:00')hari+=2});
   if(!Object.keys(t).length)hari=num(g.hari);
   const kas=num(g.potong),gross=num(g.hari)*num(g.upah)+num(g.lembur),net=gross-kas;
   totalHari+=hari;totalJam+=jam;totalKasbon+=kas;totalGross+=gross;totalNet+=net;
-  const values=[ri+1,w.nama||'NAMA',w.jabatan||g.jabatan||'',...dates.map((_,i)=>dayValue(g,days[i])),fmtN(hari),fmtN(jam),money(g.upah),money(num(w.tarifLembur2Jam)/2),kas?money(kas):'',money(gross),money(net)];
+  const values=[ri+1,w.nama||'NAMA',w.jabatan||g.jabatan||'',...dates.map((_,i)=>dayValue(g,days[i])),fmtN(hari),fmtN(jam),money(g.upah),money(num(w.tarifLembur2Jam)),kas?money(kas):'',money(gross),money(net)];
   values.forEach((v,ci)=>cell(x[ci],y,x[ci+1],y+rowH,v,{align:ci===1||ci===2?'left':ci>=10?'right':'center',size:13}));
  });
  const after=hy+headH+workers.length*rowH;
@@ -493,12 +493,12 @@ function openGaji(id){
  const wk=(x&&x.minggu)||F.wk||monday(today()),legacy=!!(x&&!x.jamPulang);
  const fields=[{k:'minggu',l:'Minggu (pilih tanggal mana saja di minggu itu)',t:'date'},{k:'pekerjaId',l:'Pekerja',t:'select',o:()=>db.pekerja.map(w=>[w.id,w.nama])},{k:'upah',l:'Upah per hari (Rp)',t:'number'},{k:'potong',l:'Kasbon / potongan (Rp)',t:'number'}];
  if(legacy)fields.push({k:'hari',l:'Hari kerja lama (data sebelumnya)',t:'number'},{k:'lembur',l:'Lembur / tambahan lama (Rp)',t:'number'});
- HARI_KERJA.forEach((d,i)=>fields.push({k:'pulang'+i,l:d+' · '+fdate(addDays(wk,i)),t:'time'}));
+ HARI_KERJA.forEach((d,i)=>fields.push({k:'pulang'+i,l:d+' · '+fdate(addDays(wk,i)),t:'time',max:'22:00'}));
  fields.push({k:'cat',l:'Catatan',t:'textarea',rows:2});
- const data=Object.assign({},x||{minggu:wk},Object.fromEntries(HARI_KERJA.map((d,i)=>['pulang'+i,(x&&x.jamPulang&&x.jamPulang[d])||''])));
+ const data=Object.assign({},x||{minggu:wk},Object.fromEntries(HARI_KERJA.map((d,i)=>['pulang'+i,((x&&x.jamPulang&&x.jamPulang[d])==='20:00'?'22:00':(x&&x.jamPulang&&x.jamPulang[d])||'')])));
  form({title:x?'Edit gaji':'Gaji — '+pjName(cur()),data,fields,
   onChange:(n,v,fm)=>{if(n==='pekerjaId'){const w=byId('pekerja',v);if(w&&w.upahHarian)fm.elements.upah.value=w.upahHarian}},
-  validate:o=>{if(!o.minggu)return'Pilih minggu';const vals=HARI_KERJA.map((d,i)=>o['pulang'+i]).filter(Boolean);if(!vals.length&&!legacy)return'Pilih jam pulang minimal satu hari';if(vals.some(v=>!['16:00','18:00','20:00'].includes(v)))return'Jam pulang yang tersedia: 16.00, 18.00, atau 20.00';return''},
+  validate:o=>{if(!o.minggu)return'Pilih minggu';const vals=HARI_KERJA.map((d,i)=>o['pulang'+i]).filter(Boolean);if(!vals.length&&!legacy)return'Pilih jam pulang minimal satu hari';if(vals.some(v=>!['16:00','18:00','22:00'].includes(v)))return'Jam pulang yang tersedia: 16.00, 18.00, atau 22.00';return''},
   onSave:o=>{
    o.minggu=monday(o.minggu);const w=byId('pekerja',o.pekerjaId);
    if(!o.upah)o.upah=w?num(w.upahHarian):0;
@@ -506,7 +506,7 @@ function openGaji(id){
    const hasTimes=HARI_KERJA.some(d=>times[d]);
    if(hasTimes){
     let hari=0,lemburHari=0;
-    HARI_KERJA.forEach(d=>{if(times[d]==='16:00')hari+=1;else if(times[d]==='18:00'){hari+=1;lemburHari++}else if(times[d]==='20:00')hari+=2});
+    HARI_KERJA.forEach(d=>{if(times[d]==='16:00')hari+=1;else if(times[d]==='18:00'){hari+=1;lemburHari++}else if(times[d]==='22:00'||times[d]==='20:00')hari+=2});
     o.hari=hari;o.lembur=lemburHari*num(w&&w.tarifLembur2Jam);o.jamPulang=times;
     o.tarifLembur2Jam=num(w&&w.tarifLembur2Jam);o.jabatan=(w&&w.jabatan)||'';
    }else if(legacy){o.hari=num(o.hari);o.lembur=num(o.lembur)}
@@ -515,7 +515,7 @@ function openGaji(id){
  if(!x){const fm=$('#frm'),w=byId('pekerja',fm.elements.pekerjaId.value);if(w&&w.upahHarian)fm.elements.upah.value=w.upahHarian}
 }
 A.newW=()=>openPekerja();A.edW=el=>openPekerja(el.dataset.id);
-function openPekerja(id){const x=id&&typeof id==='string'?byId('pekerja',id):null;form({title:x?'Edit pekerja':'Pekerja baru',data:x||{},fields:[{k:'nama',l:'Nama pekerja',req:1},{k:'jabatan',l:'Jabatan / posisi'},{k:'hp',l:'No. HP',t:'tel'},{k:'upahHarian',l:'Upah harian standar (Rp)',t:'number'},{k:'tarifLembur2Jam',l:'Tarif lembur khusus 2 jam (Rp)',t:'number',hint:'Tarif ini berlaku setiap kali jam pulang pukul 18.00.'},{k:'ktp',l:'Foto KTP',t:'img'},{k:'cat',l:'Catatan',t:'textarea',rows:2}],validate:o=>o.nama?'':'Nama wajib diisi',onSave:o=>put('pekerja',Object.assign({},x||{id:uid()},o)),onDelete:x?()=>del('pekerja',x.id):null})}
+function openPekerja(id){const x=id&&typeof id==='string'?byId('pekerja',id):null;form({title:x?'Edit pekerja':'Pekerja baru',data:x||{},fields:[{k:'nama',l:'Nama pekerja',req:1},{k:'jabatan',l:'Jabatan / posisi'},{k:'hp',l:'No. HP',t:'tel'},{k:'upahHarian',l:'Upah harian standar (Rp)',t:'number'},{k:'tarifLembur2Jam',l:'Tarif lembur khusus 2 jam (Rp)',t:'number',hint:'Tarif ini berlaku setiap kali jam pulang pukul 18.00 (2 jam lembur).'},{k:'ktp',l:'Foto KTP',t:'img'},{k:'cat',l:'Catatan',t:'textarea',rows:2}],validate:o=>o.nama?'':'Nama wajib diisi',onSave:o=>put('pekerja',Object.assign({},x||{id:uid()},o)),onDelete:x?()=>del('pekerja',x.id):null})}
 
 /* ====== PROGRESS & KURVA S ====== */
 function progDoc(pid){let d=db.progress.find(x=>x.proyekId===pid);if(!d){d={id:uid(),proyekId:pid,bulan:3,mulai:'',rows:[],arsip:[],upd:now()};db.progress.push(d)}return d}
